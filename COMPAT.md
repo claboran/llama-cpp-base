@@ -34,8 +34,27 @@ One row per tested combination. Host: MSI EdgeExpert, GB10 (sm_121), driver 580.
 n-max 4 is the default in `compose.qwen.yaml`: best balance; 8 only pays off on very predictable output.
 Larger micro-batches do not help prefill on GB10: pp8192 at `-ub` 512 / 2048 / 4096 = 860 / 833 / 778 t/s.
 
+## Gemma 4 26B-A4B: parallel slots (server, 2026-11-28, temp 0, thinking off, ~930 output tokens)
+
+Each setting gives every slot 64k context (`CHAT_CTX = CHAT_PARALLEL × 65536`). Memory via `nvidia-smi`.
+Tool: `scripts/bench.py` from vllm-inkling-2-mini (`enable_thinking: false`), median tok/s per request / aggregate.
+
+| Slots × ctx | Memory | 1 request | 2 parallel | 4 parallel | 8 parallel |
+|-------------|-------:|----------:|-----------:|-----------:|-----------:|
+| 1 × 64k | 18.2 GB | 61.5 / 60.8 | – | – | – |
+| 2 × 64k | 19.8 GB | 62.1 / 61.8 | 47.4 / 88.5 | – | – |
+| **4 × 64k** (new default) | 23.0 GB | 60.0 / 59.9 | 46.5 / 87.4 | 31.5 / **112.3** | – |
+| 8 × 64k | 29.3 GB | 62.6 / 62.7 | – | 31.2 / 110.5 | 20.1 / **145.1** |
+
+- More slots cost only memory (~1.6 GB per extra 64k slot), not single-request speed.
+- Aggregate scales 61 → 88 → 112 → 145 tok/s at 1 / 2 / 4 / 8 concurrent requests (2.4× at 8).
+- Default changed from 1 slot × 64k (`.env` before: 2 slots × 32k) to **4 slots × 64k**.
+
 ## Findings / gotchas
 
+- **`--ctx-size` is split evenly across `--parallel` slots** (`kv_unified = 'false'` in this build):
+  `CHAT_CTX=65536` with `CHAT_PARALLEL=2` gives each request only 32k (`n_ctx_slot = 32768` in the log).
+  Scale `*_CTX` with `*_PARALLEL` to keep the per-request context.
 - **Gemma 4 thinks by default**: output goes to `reasoning_content` first. Give enough `max_tokens`
   or disable per request with `"chat_template_kwargs": {"enable_thinking": false}`.
 - **Qwen3.8-27B** (arch `qwen35`): hybrid attention, only 16 of 64 layers keep a KV cache → long context is cheap.

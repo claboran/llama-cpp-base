@@ -135,8 +135,8 @@ All runtime settings live in `.env` (template: [`.env.example`](.env.example)).
 | `MODELS_DIR` | `./models` | host directory with the GGUF files (mounted read-only) |
 | `CHAT_MODEL` | `google_gemma-4-26B-A4B-it-Q4_K_M.gguf` | chat model file |
 | `CHAT_ALIAS` | `gemma-4-26b-a4b` | model name reported by the API |
-| `CHAT_CTX` | `65536` | context size in tokens (shared by all slots) |
-| `CHAT_PARALLEL` | `1` | parallel request slots |
+| `CHAT_CTX` | `262144` | total context in tokens, split evenly across slots (`/ CHAT_PARALLEL` = per request, 64k) |
+| `CHAT_PARALLEL` | `4` | parallel request slots (see COMPAT.md for throughput per slot count) |
 | `CHAT_CACHE_TYPE` | `f16` | KV cache type: `f16`, `q8_0`, `q4_0`, `f8_e4m3` |
 | `CHAT_BIND` / `CHAT_PORT` | `0.0.0.0` / `8099` | host address and port for the chat API |
 | `EMBED_MODEL` | `bge-m3-q8_0.gguf` | embedding model file |
